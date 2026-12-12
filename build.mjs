@@ -1,12 +1,16 @@
 // Gera o site estático "30 Dias de Oração" em dist/ (roda no GitHub Actions do NexaCloud: node build.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
+import { vitrine, colunas } from './lib/ads.mjs';
 
 const SITE = 'https://30-dias-devocional.nexaclouds.online';
 const MURAL = 'https://mural-testemunho.nexaclouds.online';
 const NOME = '30 Dias de Oração';
 const HOJE = new Date().toISOString().slice(0, 10);
 const D = 'dist';
+const SITE_ID = '30-dias-devocional';
+let PG = 0, COL = ['', ''];
+const abrir = (n) => { COL = colunas(SITE_ID, PG++, n); return `<div class="casca">${COL[0]}<div class="miolo">`; };
 const dias = [...JSON.parse(fs.readFileSync('src/dias-1-8.json', 'utf8')), ...JSON.parse(fs.readFileSync('src/dias-9-30.json', 'utf8'))].sort((a, b) => a.day - b.day);
 if (dias.length !== 30 || dias.some((d, i) => d.day !== i + 1)) throw new Error('Faltam dias');
 const ORACOES = JSON.parse(fs.readFileSync('src/oracoes.json', 'utf8'));
@@ -27,7 +31,7 @@ const resumo = d => `${d.title}: ${d.theme.toLowerCase()}. Versículo-base: ${d.
 const oracaoHTML = p => p.split('\n').filter(Boolean).map((l, i, a) => i === 0 || i === a.length - 1 ? `<p class="dest">${esc(l)}</p>` : `<p>${esc(l)}</p>`).join('');
 const palavras = t => esc(t).split(/\s+/).map((w, i) => `<span class="w" style="--i:${i}">${w}</span>`).join(' ');
 
-function head({ title, desc, url, tipo = 'website', t = 0, extra = '' }) {
+function head({ title, desc, url, tipo = 'website', t = 0, extra = '', col = 4 }) {
   return `<!doctype html><html lang="pt-BR" data-site="30-dias-devocional" style="--t:${t.toFixed(3)}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
@@ -43,9 +47,9 @@ ${extra}</head><body>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 <header class="top"><a class="marca" href="/" aria-label="${NOME} — início"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3v26M8 11h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="11" r="9" fill="none" stroke="currentColor" stroke-opacity=".35"/></svg><span>30 Dias de Oração</span></a>
 <nav aria-label="Principal"><a href="/#dias">Os 30 dias</a><a href="/oracoes/">Orações por tema</a><a href="${MURAL}" rel="noopener">Testemunhos</a></nav>
-<div class="prog" aria-hidden="true"><span></span></div></header>`;
+<div class="prog" aria-hidden="true"><span></span></div></header>${abrir(col)}`;
 }
-const foot = `<div class="vitrine" data-vitrine data-esconder-largo></div>
+const foot = () => `${vitrine(SITE_ID, PG * 4)}</div>${COL[1]}</div>
 <footer class="rodape"><div><p class="assin">“Mas os que esperam no Senhor renovarão as suas forças.” <cite>Isaías 40:31</cite></p>
 <p>Devocional gratuito em português · textos bíblicos na tradução Almeida · <a href="/sobre/">Sobre</a> · <a href="/oracoes/">Orações por tema</a> · <a href="${MURAL}">Mural de Testemunhos</a></p>
 <p class="mini">Feito com amor para quem quer orar todos os dias. Compartilhe com alguém que precisa ouvir de Deus.</p></div></footer>
@@ -80,12 +84,13 @@ function paginaDia(d) {
   <p class="resumo"><strong>Resumo do dia ${n}:</strong> ${esc(resumo(d))}</p>
   <section class="verso" aria-label="Versículo do dia"><p class="rot">Versículo do dia</p><blockquote><p>${palavras(d.verse)}</p><footer>— ${esc(d.reference)}</footer></blockquote></section>
   <section class="bloco reflexao"><h2>Reflexão para hoje</h2>${d.reflection.map(p => `<p>${esc(p)}</p>`).join('')}</section>
+  ${vitrine(SITE_ID, n * 3)}
   <section class="bloco oracao" aria-labelledby="or-${n}"><div class="or-top"><h2 id="or-${n}">Oração do dia</h2><div class="or-acts"><button class="btn" data-ouvir aria-pressed="false">▶ Ouvir oração</button><button class="btn ghost" data-copiar>Copiar</button></div></div><div class="or-txt" data-texto>${oracaoHTML(d.prayer)}</div></section>
   <section class="bloco desafio"><h2>Desafio do dia</h2><p>${esc(d.challenge)}</p><label class="feito"><input type="checkbox" data-concluir="${n}"> <span>Concluí o dia ${n}</span></label></section>
   ${tema ? `<p class="rel">Precisa orar por isso agora? Veja a <a href="/oracoes/${tema.slug}/">${esc(tema.titulo.toLowerCase())}</a>.</p>` : ''}
   ${shareBar(`Dia ${n}: ${d.title} — ${NOME}`, url)}
   <nav class="pag" aria-label="Dias">${ant ? `<a class="btn ghost" href="${slugDia(ant.day)}" rel="prev">← Dia ${ant.day}: ${esc(ant.title)}</a>` : '<span></span>'}${prox ? `<a class="btn" href="${slugDia(prox.day)}" rel="next">Dia ${prox.day}: ${esc(prox.title)} →</a>` : `<a class="btn" href="${MURAL}">Conte seu testemunho →</a>`}</nav>
-</main>` + foot;
+</main>` + foot();
 }
 
 // ---------- Páginas de oração por tema (cauda longa) ----------
@@ -111,7 +116,7 @@ function paginaOracao(o) {
   <section class="bloco faq"><h2>Perguntas frequentes</h2>${o.perguntas.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>
   <p class="rel">Esta oração faz parte do <a href="${slugDia(d.day)}">Dia ${d.day} — ${esc(d.title)}</a>, com reflexão completa. Comece a jornada de <a href="/">30 dias de oração</a>.</p>
   ${shareBar(o.titulo, url)}
-</main>` + foot;
+</main>` + foot();
 }
 
 function paginaOracoes() {
@@ -122,7 +127,7 @@ function paginaOracoes() {
 <main id="conteudo" class="lista">
   <header class="dia-h"><p class="hud"><span>ORAÇÕES POR TEMA</span><span>${ORACOES.length} ORAÇÕES</span></p><h1>Orações para cada momento da vida</h1><p class="tema">Escolha o que está no seu coração hoje e ore com a Palavra.</p></header>
   <ul class="temas">${ORACOES.map(o => `<li><a href="/oracoes/${o.slug}/"><span class="ic" aria-hidden="true">${o.icone}</span><b>${esc(o.titulo)}</b><small>${esc(o.sub)}</small></a></li>`).join('')}</ul>
-</main>` + foot;
+</main>` + foot();
 }
 
 function paginaSobre() {
@@ -130,7 +135,7 @@ function paginaSobre() {
   return head({ title, desc, url, t: .3 }) + `<main id="conteudo" class="dia"><header class="dia-h"><p class="hud"><span>SOBRE</span><span>GRATUITO</span></p><h1>Sobre este devocional</h1></header>
   <section class="bloco"><p>O <strong>30 Dias de Oração</strong> é um devocional cristão gratuito, em português, para quem quer criar o hábito de orar todos os dias. Cada dia traz um versículo da Bíblia (tradução Almeida), uma reflexão curta, uma oração completa que você pode ler ou ouvir e um desafio prático.</p>
   <p>A jornada tem quatro semanas: Fé e Entrega, Família, Batalhas do Coração e Provisão e Propósito, e termina com dois dias de Nova Temporada. Você pode começar em qualquer dia, e o site guarda o seu progresso só no seu aparelho, sem cadastro.</p>
-  <p>Se Deus agiu na sua vida durante a jornada, conte no <a href="${MURAL}">Mural de Testemunhos</a>. Este conteúdo não substitui acompanhamento pastoral, médico ou psicológico quando for necessário.</p></section></main>` + foot;
+  <p>Se Deus agiu na sua vida durante a jornada, conte no <a href="${MURAL}">Mural de Testemunhos</a>. Este conteúdo não substitui acompanhamento pastoral, médico ou psicológico quando for necessário.</p></section></main>` + foot();
 }
 
 function home() {
@@ -142,7 +147,7 @@ function home() {
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
     { '@context': 'https://schema.org', '@type': 'HowTo', name: 'Como fazer o devocional de 30 dias', step: ['Leia o versículo do dia devagar, se possível em voz alta.', 'Leia a reflexão e pense em como ela se aplica à sua vida hoje.', 'Ore a oração do dia (ou ouça) e acrescente suas palavras.', 'Cumpra o desafio prático e marque o dia como concluído.'].map((t, i) => ({ '@type': 'HowToStep', position: i + 1, text: t })) },
   ];
-  return head({ title, desc, url: '/', t: 0, extra: ld(json) }) + `
+  return head({ title, desc, url: '/', t: 0, extra: ld(json), col: 8 }) + `
 <main id="conteudo">
 <section class="hero" aria-labelledby="h1"><canvas class="ceu" aria-hidden="true"></canvas>
   <div class="hero-in"><p class="hud"><span>DEVOCIONAL DIÁRIO</span><span data-hud-prog>30 DIAS · GRÁTIS</span></p>
@@ -160,7 +165,7 @@ ${SEMANAS.map(s => `<div class="semana rv" id="semana-${s.n}"><header><p class="
 <ol class="cal">${dias.slice(s.de - 1, s.ate).map(d => `<li><a href="${slugDia(d.day)}" data-d="${d.day}"><span class="n">${pad(d.day)}</span><b>${esc(d.title)}</b><small>${esc(d.reference)}</small></a></li>`).join('')}</ol></div>`).join('')}
 </section>
 
-<div class="vitrine" data-vitrine data-esconder-largo></div>
+${vitrine(SITE_ID, 7)}
 
 <section class="sec" aria-labelledby="temas-h"><h2 id="temas-h" class="tt">Orações por tema</h2><p class="sub">Para quando você precisa orar por algo específico agora.</p>
 <ul class="temas">${ORACOES.slice(0, 12).map(o => `<li class="rv"><a href="/oracoes/${o.slug}/"><span class="ic" aria-hidden="true">${o.icone}</span><b>${esc(o.titulo)}</b><small>${esc(o.sub)}</small></a></li>`).join('')}</ul>
@@ -169,7 +174,7 @@ ${SEMANAS.map(s => `<div class="semana rv" id="semana-${s.n}"><header><p class="
 <section class="sec faq" aria-labelledby="faq-h"><h2 id="faq-h" class="tt">Perguntas frequentes</h2>${FAQ.map(([q, a]) => `<details class="rv"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>
 
 <section class="sec cta-final"><h2 class="tt">Deus agiu na sua vida?</h2><p class="sub">Conte no Mural de Testemunhos e fortaleça a fé de outras pessoas.</p><p><a class="btn big" href="${MURAL}">Abrir o Mural de Testemunhos →</a></p></section>
-</main>` + foot;
+</main>` + foot();
 }
 
 // ---------- Escrita ----------
@@ -180,7 +185,7 @@ dias.forEach(d => w(`dia/${d.day}/index.html`, paginaDia(d)));
 ORACOES.forEach(o => w(`oracoes/${o.slug}/index.html`, paginaOracao(o)));
 w('oracoes/index.html', paginaOracoes());
 w('sobre/index.html', paginaSobre());
-w('404.html', head({ title: 'Página não encontrada | ' + NOME, desc: 'Página não encontrada.', url: '/404.html' }) + `<main id="conteudo" class="dia"><header class="dia-h"><h1>Página não encontrada</h1><p class="tema">Mas a jornada continua.</p></header><p><a class="btn" href="/">Voltar ao início →</a></p></main>` + foot);
+w('404.html', head({ title: 'Página não encontrada | ' + NOME, desc: 'Página não encontrada.', url: '/404.html', col: 2 }) + `<main id="conteudo" class="dia"><header class="dia-h"><h1>Página não encontrada</h1><p class="tema">Mas a jornada continua.</p></header><p><a class="btn" href="/">Voltar ao início →</a></p></main>` + foot());
 for (const f of fs.readdirSync('public')) fs.cpSync(path.join('public', f), path.join(D, f), { recursive: true });
 const urls = ['/', '/oracoes/', '/sobre/', ...dias.map(d => slugDia(d.day)), ...ORACOES.map(o => `/oracoes/${o.slug}/`)];
 w('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${SITE}${u}</loc><lastmod>${HOJE}</lastmod></url>`).join('')}</urlset>\n`);
