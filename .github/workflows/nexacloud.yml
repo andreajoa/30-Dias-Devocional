@@ -101,9 +101,12 @@ jobs:
           if [ ! -f "$out/index.html" ]; then echo "::error::No index.html in '$out'. Set the Output Directory in NexaCloud > Project > Settings > Build and Deployment."; exit 1; fi
           echo "Publishing $out"
           cd "$out"
-          args=(); while IFS= read -r f; do args+=(-F "${f#./}=@$f"); done < <(find . -type f -not -path './.git/*' -not -path './node_modules/*' -not -path './.github/*')
-          res=$(curl --fail-with-body -sS -X POST "https://app.nexaclouds.online/api/deploy/30-dias-devocional$PREVIEW" -H "Authorization: Bearer $OIDC" "${args[@]}")
+          args=(); while IFS= read -r f; do args+=(-F "${f#./}=@\"$f\""); done < <(find . -type f -not -path '*/.*' -not -path './node_modules/*' -o -type f -path './.well-known/*')
+          res=$(curl -sS -w '\n%{http_code}' -X POST "https://app.nexaclouds.online/api/deploy/30-dias-devocional$PREVIEW" -H "Authorization: Bearer $OIDC" "${args[@]}")
+          code=$(echo "$res" | tail -n1); res=$(echo "$res" | sed '$d')
           echo "$res"
+          if [ "$code" -ge 400 ]; then echo "::error::NexaCloud refused the deploy ($code): $(echo "$res" | jq -r '.error // .' 2>/dev/null)"; exit 1; fi
+          if [ "$(echo "$res" | jq -r '.skipped | length' 2>/dev/null)" != "0" ]; then echo "::notice::Left out (hidden or invalid names): $(echo "$res" | jq -r '.skipped | join(", ")')"; fi
           echo "url=$(echo "$res" | jq -r .url)" >> "$GITHUB_OUTPUT"
       - name: Report a failed build to NexaCloud
         if: failure()
